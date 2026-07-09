@@ -1,11 +1,21 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // URL of your Google Apps Script Web App
     const config = window.RESQ_CONFIG || {};
-    const GOOGLE_SCRIPT_URL = config.zoneMonitorGoogleAppsScriptUrl || "";
+    const SUPABASE_URL = config.supabaseUrl || "";
+    const SUPABASE_ANON_KEY = config.supabaseAnonKey || "";
 
-    const updateInterval = 5000; // Update every 5 seconds
     const ZONE_CACHE_KEY = "resq_cache_zoneMonitor";
-    let isFetchingZoneData = false;
+    
+    // Initialize Supabase Client
+    let supabaseClient = null;
+    if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof window.supabase !== 'undefined') {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } else {
+        console.warn("Supabase configuration missing or script not loaded.", {
+            hasUrl: !!SUPABASE_URL,
+            hasKey: !!SUPABASE_ANON_KEY,
+            hasSupabase: typeof window.supabase !== 'undefined'
+        });
+    }
 
     function formatStatusTime(timestamp) {
         const date = new Date(timestamp || Date.now());
@@ -22,7 +32,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const cached = localStorage.getItem(ZONE_CACHE_KEY);
             return cached ? JSON.parse(cached) : null;
         } catch (error) {
-            console.warn("Failed to load cached zone data:", error);
             return null;
         }
     }
@@ -34,7 +43,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 timestamp: timestamp || Date.now()
             }));
         } catch (error) {
-            console.warn("Failed to cache zone data:", error);
         }
     }
 
@@ -47,37 +55,58 @@ document.addEventListener('DOMContentLoaded', () => {
         return true;
     }
 
-    async function fetchZoneData() {
-        if (isFetchingZoneData) return;
-
-        if (!GOOGLE_SCRIPT_URL) {
-            console.warn("Zone monitor Google Apps Script URL is not configured.");
-            setZoneStatus("Offline / cached data");
+    async function fetchInitialData() {
+        if (!supabaseClient) {
+            setZoneStatus("Offline / configuration missing");
             return;
         }
-
-        isFetchingZoneData = true;
-
+        
         try {
-            const response = await fetch(`${GOOGLE_SCRIPT_URL}?action=getZones`);
-            const data = await response.json();
-
-            if (data && data.status === 'success' && data.zones) {
-                const timestamp = data.timestamp || Date.now();
-                updateDashboard(data.zones);
-                writeCachedZoneData(data.zones, timestamp);
+            const { data, error } = await supabaseClient.from('hospital_live_state').select().eq('id', 1).single();
+            if (error) throw error;
+            
+            if (data) {
+                const timestamp = Date.now();
+                const mappedZones = mapSupabaseToZones(data);
+                updateDashboard(mappedZones);
+                writeCachedZoneData(mappedZones, timestamp);
                 setZoneStatus(`Live / updated ${formatStatusTime(timestamp)}`);
-            } else {
-                console.warn("Invalid data format received from server", data);
             }
-        } catch (error) {
-            console.error("Failed to fetch zone data:", error);
+        } catch (err) {
+            console.error("Failed to fetch initial Supabase data:", err);
             if (readCachedZoneData()) {
                 setZoneStatus("Offline / cached data");
             }
-        } finally {
-            isFetchingZoneData = false;
         }
+    }
+    
+    function mapSupabaseToZones(state) {
+        return {
+            green: { seen: state.green_seen || 0, total: state.green_total || 0, over4h: state.green_over4h || 0, over6h: state.green_over6h || 0 },
+            yellow: { seen: state.yellow_seen || 0, total: state.yellow_total || 0, over4h: state.yellow_over4h || 0, over6h: state.yellow_over6h || 0 },
+            red: { seen: state.red_seen || 0, total: state.red_total || 0, over4h: state.red_over4h || 0, over6h: state.red_over6h || 0 },
+            epau: { total: state.epau_total || 0 }
+        };
+    }
+
+    function setupRealtimeSubscription() {
+        if (!supabaseClient) return;
+        
+        supabaseClient
+            .channel('live_state_sync')
+            .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'hospital_live_state', filter: 'id=eq.1' }, (payload) => {
+                const state = payload.new;
+                const mappedZones = mapSupabaseToZones(state);
+                const timestamp = Date.now();
+                updateDashboard(mappedZones);
+                writeCachedZoneData(mappedZones, timestamp);
+                setZoneStatus(`Live / updated ${formatStatusTime(timestamp)}`);
+            })
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') {
+                    console.log('Successfully subscribed to Supabase realtime changes.');
+                }
+            });
     }
 
     function updateDashboard(zones) {
@@ -106,105 +135,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 bar.style.width = `${percent}%`;
             }
         });
+
+        // Update EPAU
+        if (zones.epau) {
+            const elEpauTotal = document.getElementById('e-total');
+            if (elEpauTotal) elEpauTotal.innerText = zones.epau.total;
+        }
     }
 
     // Initial load
     renderCachedZoneData();
-    fetchZoneData();
-    setInterval(fetchZoneData, updateInterval);
-
-    // ------------------------------------------------------------------
-    // REMOTE SCREENSHOT LOGIC
-    // ------------------------------------------------------------------
-
-    // Generate Persistent User ID
-    let userId = localStorage.getItem('resq_user_id');
-    if (!userId) {
-        userId = 'user_' + Math.random().toString(36).substr(2, 9);
-        localStorage.setItem('resq_user_id', userId);
-    }
-    console.log("My User ID:", userId);
-
-    const remoteBtn = document.getElementById('remote-screenshot-btn');
-    if (remoteBtn) {
-        let originalText = remoteBtn.textContent;
-
-        remoteBtn.addEventListener('click', async () => {
-            originalText = remoteBtn.textContent;
-            remoteBtn.textContent = "⏳ Requesting...";
-            remoteBtn.disabled = true;
-
-            try {
-                if (!GOOGLE_SCRIPT_URL) throw new Error("Zone monitor Google Apps Script URL is not configured");
-
-                // 1. Send Request
-                const req = await fetch(`${GOOGLE_SCRIPT_URL}?action=requestScreenshot&userId=${userId}`);
-                const res = await req.json();
-
-                if (res.status !== 'queued') throw new Error("Server failed to queue request");
-
-                remoteBtn.textContent = "📡 Waiting for Host...";
-
-                // 2. Poll Loop
-                let attempts = 0;
-                const maxAttempts = 30; // 30 * 2s = 60s
-
-                const poll = setInterval(async () => {
-                    attempts++;
-                    if (attempts > maxAttempts) {
-                        clearInterval(poll);
-                        alert("Timeout: Host did not respond in time.");
-                        resetRemoteBtn();
-                        return;
-                    }
-
-                    try {
-                        const checkPos = await fetch(`${GOOGLE_SCRIPT_URL}?action=checkScreenshot&userId=${userId}`);
-                        const checkData = await checkPos.json();
-
-                        if (checkData.status === 'ready' && checkData.url) {
-                            clearInterval(poll);
-                            // SUCCESS: Show in Slide
-                            updateScreenshotDisplay(checkData.url);
-                            resetRemoteBtn();
-                        }
-                    } catch (e) {
-                        console.error("Polling error", e);
-                    }
-                }, 2000);
-
-            } catch (err) {
-                console.error("Remote request failed:", err);
-                alert("Failed to request remote screenshot.");
-                resetRemoteBtn();
-            }
-        });
-
-        function resetRemoteBtn() {
-            remoteBtn.textContent = originalText;
-            remoteBtn.disabled = false;
-        }
-    }
-
-    function updateScreenshotDisplay(imgSrc) {
-        const img = document.getElementById('live-screenshot-img');
-        const container = document.getElementById('screenshot-container');
-        const placeholderText = document.getElementById('screenshot-placeholder-text');
-
-        if (img && container) {
-            // When image loads, show it and hide placeholder text
-            img.onload = () => {
-                img.classList.add('loaded');
-                container.classList.add('has-image');
-                if (placeholderText) placeholderText.style.display = 'none';
-            };
-            // Set source (this triggers the load)
-            img.src = imgSrc;
-
-            // Auto-scroll to image if needed? 
-            // The user is likely already looking at this slide since the button is there.
-        } else {
-            console.error("Screenshot elements not found in DOM");
-        }
-    }
+    fetchInitialData();
+    setupRealtimeSubscription();
 });

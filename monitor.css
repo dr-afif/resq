@@ -94,6 +94,10 @@
     color: #c0392b;
 }
 
+.zone-icon-svg.epau {
+    color: #9b59b6;
+}
+
 .stat-card h2 {
     margin: 0;
     font-size: 1.4rem;
@@ -175,6 +179,32 @@
     color: #c0392b;
 }
 
+.epau-zone .seen-count {
+    color: #9b59b6;
+}
+
+/* EPAU Horizontal Layout */
+.stat-card.epau-zone {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    padding: 16px 24px;
+}
+
+.epau-zone .card-header {
+    margin-bottom: 0 !important;
+    width: auto !important;
+    flex-direction: row !important;
+}
+
+.epau-zone .main-metric {
+    margin-bottom: 0 !important;
+    flex-direction: row !important;
+}
+
 /* Breach Stats */
 .breach-stats {
     display: grid;
@@ -229,7 +259,7 @@
 
     .stats-grid {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, 1fr); /* Back to 3 cols since EPAU spans full width */
         gap: 12px;
         padding: 0;
         /* Remove extra padding, let container handle it */

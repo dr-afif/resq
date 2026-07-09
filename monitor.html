@@ -19,8 +19,6 @@
             <h1>Live Zone Status</h1>
             <p class="subtitle">Real-time emergency department capacity & waiting times</p>
             <div id="last-updated" class="last-updated">Waiting for data...</div>
-            <!-- <button id="remote-screenshot-btn" class="btn-live-screenshot">📡
-                Live Screenshot</button> -->
         </div>
 
         <div class="stats-grid">
@@ -113,6 +111,21 @@
                     </div>
                 </div>
             </div>
+
+            <!-- EPAU Zone -->
+            <div class="stat-card epau-zone">
+                <div class="card-header">
+                    <svg class="zone-icon-svg epau" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="10"/>
+                        <circle cx="12" cy="12" r="4" fill="currentColor"/>
+                    </svg>
+                    <h2>EPAU</h2>
+                </div>
+                <div class="main-metric">
+                    <span class="seen-count" id="e-total">0</span>
+                    <span class="unit" style="margin-left: 12px;">Active Patients</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -131,6 +144,8 @@
     </div>
     -->
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
     <script src="top-navigation.js"></script>
     <script src="monitor.js"></script>
 </body>
