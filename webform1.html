@@ -6,131 +6,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Referral Case Form</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="webform.css?v=sticky-actions-3">
+  <link rel="stylesheet" href="webform.css?v=mobile-ux-5">
   <link rel="stylesheet" href="top-navigation.css">
-  <style>
-    /* Multi-step form enhancements */
-    .form-steps {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 2rem;
-      position: relative;
-    }
-    .form-steps::before {
-      content: '';
-      position: absolute;
-      top: 14px;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: #e2e8f0;
-      z-index: 1;
-    }
-    .step-indicator {
-      width: 30px;
-      height: 30px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 2px solid #e2e8f0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 0.85rem;
-      color: #94a3b8;
-      z-index: 2;
-      transition: var(--transition-smooth);
-    }
-    .step-indicator.active {
-      border-color: var(--primary);
-      color: var(--primary);
-      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
-    }
-    .step-indicator.completed {
-      background: var(--primary);
-      border-color: var(--primary);
-      color: #ffffff;
-    }
-    .form-step-content {
-      display: none;
-    }
-    .form-step-content.active {
-      display: flex;
-      flex-direction: column;
-      gap: 1.5rem;
-      animation: fadeIn 0.3s ease-in-out;
-    }
-    .form-actions {
-      display: flex;
-      justify-content: space-between;
-      gap: 1rem;
-      margin-top: 1.5rem;
-    }
-    .btn-step {
-      padding: 0.85rem 1.75rem;
-      font-weight: 600;
-      border-radius: var(--radius-pill);
-      border: 1.5px solid #e2e8f0;
-      background: #ffffff;
-      color: var(--text-muted);
-      cursor: pointer;
-      font-family: inherit;
-      transition: var(--transition-smooth);
-      font-size: 0.95rem;
-    }
-    .btn-step:hover {
-      border-color: #cbd5e1;
-      color: var(--text-main);
-    }
-    .btn-step.btn-next {
-      background: var(--primary);
-      color: #ffffff;
-      border-color: var(--primary);
-    }
-    .btn-step.btn-next:hover {
-      background: var(--primary-hover);
-      border-color: var(--primary-hover);
-    }
-    .referral-save-status {
-      min-height: 1rem;
-      margin-top: 0.75rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      text-align: center;
-    }
-    .referral-queue-panel {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-    .referral-queue-panel .btn-step {
-      padding: 0.5rem 0.85rem;
-      font-size: 0.8rem;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
 </head>
 
 <body>
   <div id="topnav-container"></div>
 
   <div class="login-box">
-    <h2>Referral Case Form</h2>
-    
+    <div class="form-header">
+      <h2>Referral Case Form</h2>
+      <p class="form-subtitle">Submit patient referral details from FMC or PKU</p>
+    </div>
+
     <!-- Step Indicators -->
-    <div class="form-steps">
-      <div class="step-indicator active" id="step-ind-1">1</div>
-      <div class="step-indicator" id="step-ind-2">2</div>
-      <div class="step-indicator" id="step-ind-3">3</div>
+    <div class="form-steps" id="form-steps-bar" style="--step-progress-num: 0;">
+      <div class="step-item active" data-step="1">
+        <div class="step-indicator" id="step-ind-1">1</div>
+        <span class="step-label">Patient</span>
+      </div>
+      <div class="step-item" data-step="2">
+        <div class="step-indicator" id="step-ind-2">2</div>
+        <span class="step-label">Referral</span>
+      </div>
+      <div class="step-item" data-step="3">
+        <div class="step-indicator" id="step-ind-3">3</div>
+        <span class="step-label">Clinical</span>
+      </div>
     </div>
 
     <form id="whatsappForm" novalidate>
@@ -138,25 +40,25 @@
       <!-- Step 1: Patient Info -->
       <div class="form-step-content active" id="form-step-1">
         <div class="user-box">
-          <label>Patient's Name</label>
+          <label for="name">Patient's Name</label>
           <input type="text" id="name" placeholder="Enter full name" required>
         </div>
 
         <div class="user-box">
-          <label>Patient's MRN / IC</label>
+          <label for="mrn">Patient's MRN / IC</label>
           <input type="text" id="mrn" placeholder="MRN or Identification Card number" required>
         </div>
 
         <div class="user-box">
-          <fieldset class="radio-container-1">
-            <legend>From</legend>
+          <span class="field-label" id="fromLabel">From</span>
+          <div class="segmented-control" role="radiogroup" aria-labelledby="fromLabel">
             <input type="radio" id="fromFMC" name="from" value="FMC" checked>
             <label for="fromFMC">FMC</label>
             <input type="radio" id="fromPKU" name="from" value="PKU">
             <label for="fromPKU">PKU</label>
             <input type="radio" id="fromOther" name="from" value="Other">
             <label for="fromOther">Others</label>
-          </fieldset>
+          </div>
         </div>
 
         <div class="user-box other-input-container" id="otherInputContainer">
@@ -168,17 +70,17 @@
       <!-- Step 2: Referral Origin -->
       <div class="form-step-content" id="form-step-2">
         <div class="user-box">
-          <label>Working Diagnosis</label>
+          <label for="workingDiagnosis">Working Diagnosis</label>
           <input type="text" id="workingDiagnosis" placeholder="Enter initial working diagnosis" required>
         </div>
 
         <div class="user-box">
-          <label>Referred from (MO / SP name)</label>
+          <label for="referredFrom">Referred from (MO / SP name)</label>
           <input type="text" id="referredFrom" placeholder="Doctor referring patient" required>
         </div>
 
         <div class="user-box">
-          <label>Received by (MO RESQ name)</label>
+          <label for="receivedBy">Received by (MO RESQ name)</label>
           <input type="text" id="receivedBy" placeholder="RESQ receiving officer" required>
         </div>
       </div>
@@ -186,25 +88,25 @@
       <!-- Step 3: Clinical & Action -->
       <div class="form-step-content" id="form-step-3">
         <div class="user-box">
-          <label>Primary Team (Department)</label>
+          <label for="primaryDept">Primary Team (Department)</label>
           <input type="text" id="primaryDept" placeholder="Department admitting" required>
         </div>
 
         <div class="user-box">
-          <label>Primary Team (MO Name)</label>
+          <label for="primaryMO">Primary Team (MO Name)</label>
           <input type="text" id="primaryMO" placeholder="MO in charge name" required>
         </div>
 
         <div class="user-box">
-          <fieldset class="radio-container-2">
-            <legend>Uptriage to</legend>
+          <span class="field-label" id="uptriageLabel">Uptriage to</span>
+          <div class="segmented-control" role="radiogroup" aria-labelledby="uptriageLabel">
             <input type="radio" id="YZ" name="uptriage" value="YZ" checked>
             <label for="YZ">Yellow Zone</label>
             <input type="radio" id="RZ" name="uptriage" value="RZ">
             <label for="RZ">Red Zone</label>
             <input type="radio" id="Non" name="uptriage" value="Non">
             <label for="Non">None</label>
-          </fieldset>
+          </div>
         </div>
 
         <div class="user-box">
@@ -213,9 +115,11 @@
         </div>
       </div>
 
+      <div id="step-error-banner" class="step-error-banner" role="alert"></div>
+
       <!-- Form Navigation Actions -->
       <div class="form-actions">
-        <button type="button" class="btn-step" id="prevBtn" style="visibility: hidden;">Back</button>
+        <button type="button" class="btn-step btn-back" id="prevBtn" style="display: none;">Back</button>
         <button type="button" class="btn-step btn-next" id="nextBtn">Next</button>
         <button type="submit" class="btn-step btn-next" id="submitBtn" style="display: none;">Send to RESQ SEU</button>
       </div>
@@ -236,6 +140,10 @@
     let currentStep = 1;
     const totalSteps = 3;
 
+    const formEl = document.getElementById('whatsappForm');
+    const stepsBarEl = document.getElementById('form-steps-bar');
+    const stepItems = document.querySelectorAll('#form-steps-bar .step-item');
+    const stepErrorBanner = document.getElementById('step-error-banner');
     const nextBtn = document.getElementById('nextBtn');
     const prevBtn = document.getElementById('prevBtn');
     const submitBtn = document.getElementById('submitBtn');
@@ -251,6 +159,13 @@
     function setReferralStatus(message) {
       if (referralSaveStatus) referralSaveStatus.textContent = message;
       if (lastReferralSaveStatus) lastReferralSaveStatus.textContent = "Last save status: " + message;
+    }
+
+    function clearStepError() {
+      if (stepErrorBanner) {
+        stepErrorBanner.textContent = '';
+        stepErrorBanner.classList.remove('visible');
+      }
     }
 
     function readReferralQueue() {
@@ -368,62 +283,104 @@
         .forEach(sendQueuedReferral);
     }
 
-    function updateFormSteps() {
-      // Toggle display of steps content
+    function updateFormSteps(shouldScroll = false) {
+      clearStepError();
+
       for (let i = 1; i <= totalSteps; i++) {
         const stepEl = document.getElementById(`form-step-${i}`);
-        const indicator = document.getElementById(`step-ind-${i}`);
-        
-        if (i === currentStep) {
-          stepEl.classList.add('active');
-          indicator.className = 'step-indicator active';
-        } else {
-          stepEl.classList.remove('active');
-          if (i < currentStep) {
-            indicator.className = 'step-indicator completed';
-          } else {
-            indicator.className = 'step-indicator';
-          }
+        if (stepEl) {
+          stepEl.classList.toggle('active', i === currentStep);
         }
       }
 
-      // Action buttons visibility
+      stepItems.forEach((item, index) => {
+        const stepNum = index + 1;
+        item.classList.remove('active', 'completed');
+        if (stepNum === currentStep) item.classList.add('active');
+        else if (stepNum < currentStep) item.classList.add('completed');
+      });
+
+      if (stepsBarEl) {
+        const progress = ((currentStep - 1) / (totalSteps - 1)) * 100;
+        stepsBarEl.style.setProperty('--step-progress-num', String(progress));
+      }
+
       if (currentStep === 1) {
-        prevBtn.style.visibility = 'hidden';
-        nextBtn.style.display = 'block';
+        prevBtn.style.display = 'none';
+        nextBtn.style.display = 'inline-flex';
         submitBtn.style.display = 'none';
       } else if (currentStep === totalSteps) {
-        prevBtn.style.visibility = 'visible';
+        prevBtn.style.display = 'inline-flex';
         nextBtn.style.display = 'none';
-        submitBtn.style.display = 'block';
+        submitBtn.style.display = 'inline-flex';
       } else {
-        prevBtn.style.visibility = 'visible';
-        nextBtn.style.display = 'block';
+        prevBtn.style.display = 'inline-flex';
+        nextBtn.style.display = 'inline-flex';
         submitBtn.style.display = 'none';
+      }
+
+      if (shouldScroll) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }
 
     function validateStep(step) {
       const stepContainer = document.getElementById(`form-step-${step}`);
-      const inputs = stepContainer.querySelectorAll('input[required], textarea[required]');
+      const inputs = stepContainer.querySelectorAll('input[required], textarea[required], select[required]');
       let valid = true;
+      let firstInvalid = null;
 
       inputs.forEach(input => {
         if (!input.value.trim()) {
-          input.focus();
           valid = false;
-          input.style.borderColor = 'var(--color-red)';
-          setTimeout(() => { input.style.borderColor = ''; }, 3000);
+          if (!firstInvalid) firstInvalid = input;
+          input.classList.add('is-invalid');
+        } else {
+          input.classList.remove('is-invalid');
         }
       });
+
+      if (!valid) {
+        if (stepErrorBanner) {
+          stepErrorBanner.textContent = 'Please complete the highlighted fields.';
+          stepErrorBanner.classList.add('visible');
+        }
+        if (firstInvalid) firstInvalid.focus();
+      } else {
+        clearStepError();
+      }
+
       return valid;
     }
+
+    formEl.querySelectorAll('input, textarea, select').forEach(field => {
+      const clearFieldError = () => {
+        if (field.value.trim()) {
+          field.classList.remove('is-invalid');
+        }
+        if (!formEl.querySelector(`#form-step-${currentStep} .is-invalid`)) {
+          clearStepError();
+        }
+      };
+      field.addEventListener('input', clearFieldError);
+      field.addEventListener('change', clearFieldError);
+    });
+
+    stepItems.forEach((item) => {
+      item.addEventListener('click', () => {
+        const targetStep = Number(item.getAttribute('data-step'));
+        if (targetStep && targetStep < currentStep) {
+          currentStep = targetStep;
+          updateFormSteps(true);
+        }
+      });
+    });
 
     nextBtn.addEventListener('click', () => {
       if (validateStep(currentStep)) {
         if (currentStep < totalSteps) {
           currentStep++;
-          updateFormSteps();
+          updateFormSteps(true);
         }
       }
     });
@@ -431,7 +388,7 @@
     prevBtn.addEventListener('click', () => {
       if (currentStep > 1) {
         currentStep--;
-        updateFormSteps();
+        updateFormSteps(true);
       }
     });
 
@@ -447,6 +404,7 @@
       } else {
         otherInputContainer.classList.remove('show');
         otherInput.removeAttribute('required');
+        otherInput.classList.remove('is-invalid');
         otherInput.value = '';
       }
     }
@@ -467,7 +425,7 @@
     window.addEventListener('online', retryPendingReferralSaves);
 
     // Form Submission Action
-    document.getElementById("whatsappForm").addEventListener("submit", function (e) {
+    formEl.addEventListener("submit", function (e) {
       e.preventDefault();
 
       if (!validateStep(currentStep)) return;
