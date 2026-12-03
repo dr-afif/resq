@@ -1,14 +1,13 @@
 // RESQ Roster Page Controller
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Google Apps Script URL from REQUEST-APP
+  // Modular ED-Roster Supabase Edge Function endpoint
   const config = window.RESQ_CONFIG || {};
-  const APPS_SCRIPT_URL = config.rosterGoogleAppsScriptUrl || "";
-  const ROSTER_CACHE_KEY = 'resq_cache_masterRoster';
-  const ROSTER_CACHE_TIMESTAMP_KEY = 'resq_cache_masterRoster_timestamp';
+  const ROSTER_API_URL = config.rosterApiUrl || "";
+  const ROSTER_CACHE_PREFIX = 'resq_cache_roster_v2_';
 
-  // Selangor Public Holidays (2025-2026)
-  const HOLIDAYS = {
+  // Fallback Selangor Public Holidays (2025-2026); overlaid by API holidays
+  const FALLBACK_HOLIDAYS = {
     // 2025 Selangor Public Holidays
     '2025-01-01': "New Year's Day",
     '2025-01-29': "Chinese New Year",
@@ -57,18 +56,15 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // State Variables
-  let masterRoster = [];
-  let isSyncing = false;
+  const monthDataCache = {};
   let activeMonth = ""; // Format: YYYY-MM
   let searchQuery = "";
+  let latestRequestId = 0;
 
   // Initialize Month to Current Date
   const today = new Date();
   const currentMonthStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   activeMonth = currentMonthStr;
-
-  // Cache loading
-  const cachedRosterLoaded = loadCachedRoster();
 
   // DOM Elements
   const prevBtn = document.getElementById('prev-month-btn');
@@ -83,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (prevBtn) prevBtn.addEventListener('click', handlePrevMonth);
   if (nextBtn) nextBtn.addEventListener('click', handleNextMonth);
   if (currentBtn) currentBtn.addEventListener('click', handleCurrentMonth);
-  if (refreshBtn) refreshBtn.addEventListener('click', fetchRosterData);
+  if (refreshBtn) refreshBtn.addEventListener('click', () => fetchRosterData(activeMonth, { force: true }));
 
   const searchInput = document.getElementById('roster-doctor-search');
   if (searchInput) {
@@ -93,12 +89,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Initial render with cached data (if available) and background fetch
-  render();
-  if (cachedRosterLoaded) {
-    setSyncStatus(`Showing cached roster from ${formatStatusTime(getCachedRosterTimestamp())}`);
-  }
-  fetchRosterData();
+  // Initial load for current month
+  switchToMonth(activeMonth);
 
   // Functions
   function formatStatusTime(timestamp) {
@@ -110,81 +102,132 @@ document.addEventListener('DOMContentLoaded', () => {
     if (syncStatus) syncStatus.textContent = message;
   }
 
-  function getCachedRosterTimestamp() {
-    try {
-      return localStorage.getItem(ROSTER_CACHE_TIMESTAMP_KEY);
-    } catch (e) {
-      return null;
-    }
+  function escapeHtml(value) {
+    return String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  function loadCachedRoster() {
+  function getCacheKey(month) {
+    return `${ROSTER_CACHE_PREFIX}${month}`;
+  }
+
+  function getMonthData(month) {
+    if (monthDataCache[month]) return monthDataCache[month];
+
     try {
-      const cachedRoster = localStorage.getItem(ROSTER_CACHE_KEY);
-      if (cachedRoster) {
-        const parsedRoster = JSON.parse(cachedRoster);
-        if (Array.isArray(parsedRoster)) {
-          masterRoster = parsedRoster;
-          return masterRoster.length > 0;
+      const raw = localStorage.getItem(getCacheKey(month));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.assignments)) {
+          monthDataCache[month] = parsed;
+          return parsed;
         }
       }
     } catch (e) {
-      console.warn("Failed to load cached masterRoster:", e);
+      console.warn(`Failed to load cached roster for ${month}:`, e);
     }
-    return false;
+
+    return null;
   }
 
-  function saveRosterCache(roster, timestamp) {
+  function saveMonthData(month, payload) {
+    monthDataCache[month] = payload;
     try {
-      localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(roster));
-      localStorage.setItem(ROSTER_CACHE_TIMESTAMP_KEY, String(timestamp || Date.now()));
+      localStorage.setItem(getCacheKey(month), JSON.stringify(payload));
     } catch (e) {
-      console.warn("Failed to save cached masterRoster:", e);
+      console.warn(`Failed to save cached roster for ${month}:`, e);
     }
   }
 
-  async function fetchRosterData() {
-    if (isSyncing) return;
+  function switchToMonth(targetMonth) {
+    activeMonth = targetMonth;
+    const cached = getMonthData(activeMonth);
+    if (cached) {
+      render();
+      setSyncStatus(`Showing cached roster from ${formatStatusTime(cached.cachedAt)}`);
+    } else {
+      updateMonthHeader();
+      showLoadingState();
+      setSyncStatus("Loading roster...");
+    }
+    fetchRosterData(activeMonth);
+  }
 
-    isSyncing = true;
-    if (refreshBtn) refreshBtn.disabled = true;
-    showLoadingState();
+  async function fetchRosterData(targetMonth = activeMonth, { force = false } = {}) {
+    const requestId = ++latestRequestId;
+    if (refreshBtn && targetMonth === activeMonth) {
+      refreshBtn.disabled = true;
+    }
+
+    const existing = getMonthData(targetMonth);
+    if (!existing && targetMonth === activeMonth) {
+      showLoadingState();
+    }
 
     try {
-      if (!APPS_SCRIPT_URL) throw new Error("Roster Google Apps Script URL is not configured");
+      if (!ROSTER_API_URL) throw new Error("Roster API URL is not configured");
 
-      const response = await fetch(`${APPS_SCRIPT_URL}?action=alldata`);
-      if (!response.ok) throw new Error("Network response was not ok");
+      const url = new URL(ROSTER_API_URL);
+      url.searchParams.set('month', targetMonth);
+      if (force) {
+        url.searchParams.set('_ts', String(Date.now()));
+      }
+
+      const response = await fetch(url.toString(), { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
       const data = await response.json();
-      const updatedAt = Date.now();
 
-      if (data && typeof data === 'object' && Array.isArray(data.masterRoster)) {
-        masterRoster = data.masterRoster || [];
-        // Save to cache
-        saveRosterCache(masterRoster, updatedAt);
-      } else if (Array.isArray(data)) {
-        // Fallback if Apps Script returns only masterRoster directly
-        masterRoster = data;
-        saveRosterCache(masterRoster, updatedAt);
-      } else {
+      if (!data || typeof data !== 'object' || !Array.isArray(data.assignments)) {
         throw new Error("Invalid roster data format received from server");
       }
-      
+
+      const updatedAt = Date.now();
+      const payload = {
+        month: data.month || targetMonth,
+        status: data.status || 'not_published',
+        revision: Number(data.revision || 0),
+        publishedAt: data.publishedAt || null,
+        amendmentCount: Number(data.amendmentCount || 0),
+        holidays: data.holidays && typeof data.holidays === 'object' ? data.holidays : {},
+        assignments: data.assignments,
+        cachedAt: updatedAt,
+      };
+
+      saveMonthData(targetMonth, payload);
+
+      // Ignore stale responses for UI if user already navigated to another month
+      if (requestId !== latestRequestId || targetMonth !== activeMonth) {
+        return;
+      }
+
       render();
-      setSyncStatus(`Roster updated ${formatStatusTime(updatedAt)}`);
-    } catch (error) {
-      console.error("Failed to fetch roster data:", error);
-      if (masterRoster.length === 0) {
-        showErrorState("Could not synchronize roster data. Please check your network connection.");
+      if (payload.status === 'not_published') {
+        setSyncStatus("Schedule not published yet");
       } else {
-        // Render cached data but log error
+        setSyncStatus(`Roster updated ${formatStatusTime(updatedAt)}`);
+      }
+    } catch (error) {
+      console.error(`Failed to fetch roster data for ${targetMonth}:`, error);
+      if (requestId !== latestRequestId || targetMonth !== activeMonth) {
+        return;
+      }
+
+      const cached = getMonthData(targetMonth);
+      if (!cached) {
+        showErrorState("Could not synchronize roster data. Please check your network connection.");
+        setSyncStatus("Sync failed");
+      } else {
         render();
         setSyncStatus("Offline / cached roster");
-        console.warn("Displaying cached roster due to fetch failure.");
       }
     } finally {
-      isSyncing = false;
-      if (refreshBtn) refreshBtn.disabled = false;
+      if (refreshBtn && requestId === latestRequestId) {
+        refreshBtn.disabled = false;
+      }
     }
   }
 
@@ -195,8 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
       month = 12;
       year -= 1;
     }
-    activeMonth = `${year}-${String(month).padStart(2, '0')}`;
-    render();
+    switchToMonth(`${year}-${String(month).padStart(2, '0')}`);
   }
 
   function handleNextMonth() {
@@ -206,13 +248,11 @@ document.addEventListener('DOMContentLoaded', () => {
       month = 1;
       year += 1;
     }
-    activeMonth = `${year}-${String(month).padStart(2, '0')}`;
-    render();
+    switchToMonth(`${year}-${String(month).padStart(2, '0')}`);
   }
 
   function handleCurrentMonth() {
-    activeMonth = currentMonthStr;
-    render();
+    switchToMonth(currentMonthStr);
   }
 
   function getDaysInMonthList(year, month) {
@@ -233,12 +273,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function toIsoDate(dateLike) {
     if (!dateLike) return null;
-    if (typeof dateLike === 'string' && dateLike.includes('/')) {
-      const [day, month, year] = dateLike.split(/[\\/]/);
-      if (day && month && year) {
-        const mm = month.padStart(2, '0');
-        const dd = day.padStart(2, '0');
-        return `${year}-${mm}-${dd}`;
+    if (typeof dateLike === 'string') {
+      const trimmed = dateLike.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+      if (trimmed.includes('/')) {
+        const [day, month, year] = trimmed.split(/[\\/]/);
+        if (day && month && year) {
+          return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+        }
       }
     }
     const date = new Date(dateLike);
@@ -250,32 +292,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function mapName(name) {
     if (!name) return '';
-    const upper = String(name).trim().toUpperCase();
-    if (upper === 'SYU') return 'SYUHADA';
-    return String(name).trim();
+    const trimmed = String(name).trim();
+    if (trimmed.toUpperCase() === 'SYU') return 'Syuhada';
+    return trimmed;
   }
 
   function isNightShift(shiftName) {
     const up = String(shiftName || '').trim().toUpperCase();
-    return up === 'NIGHT' || up === 'N' || up.includes('NIGHT') || up === 'ON' || up === 'ON1' || up === 'ON2';
+    return (
+      up === 'NIGHT' ||
+      up === 'N' ||
+      up === 'ND' ||
+      up.includes('NIGHT') ||
+      up.startsWith('ON')
+    );
   }
 
-  function parseShiftValue(rawVal) {
-    if (!rawVal) return { cleanShift: '', isStandby: false, isExtended: false };
-    const str = String(rawVal).trim().toUpperCase();
-    const isStandby = str.endsWith('(S)') || str.endsWith('-S') || str.includes('(S)');
-    const isExtended = str.endsWith('(X)') || str.endsWith('-X') || str.includes('(X)');
-    const cleanShift = str
-      .replace(/\(S\)/g, '')
-      .replace(/-S/g, '')
-      .replace(/\(X\)/g, '')
-      .replace(/-X/g, '')
-      .trim();
-    return { cleanShift, isStandby, isExtended };
+  function updateMonthHeader() {
+    const [year, month] = activeMonth.split('-').map(Number);
+    const dateObj = new Date(year, month - 1, 1);
+    const labelText = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
+    if (monthLabel) {
+      monthLabel.textContent = labelText;
+    }
   }
 
   function showLoadingState() {
-    if (masterRoster.length === 0 && tableContainer) {
+    if (tableContainer) {
       tableContainer.innerHTML = `
         <div class="loader-container">
           <div class="spinner"></div>
@@ -290,55 +333,47 @@ document.addEventListener('DOMContentLoaded', () => {
       tableContainer.innerHTML = `
         <div class="error-container">
           <h3>Sync Failed</h3>
-          <p>${message}</p>
+          <p>${escapeHtml(message)}</p>
           <button class="control-btn" style="margin-top: 1rem;" id="retry-btn">Retry</button>
         </div>
       `;
       const retryBtn = document.getElementById('retry-btn');
-      if (retryBtn) retryBtn.addEventListener('click', fetchRosterData);
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => fetchRosterData(activeMonth, { force: true }));
+      }
     }
   }
 
   function render() {
+    updateMonthHeader();
+
     const [year, month] = activeMonth.split('-').map(Number);
-    const dateObj = new Date(year, month - 1, 1);
-    const labelText = dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase();
-    
-    if (monthLabel) {
-      monthLabel.textContent = labelText;
-    }
-
     const daysList = getDaysInMonthList(year, month);
-    
-    // Group masterRoster by Date and Shift
+    const monthData = getMonthData(activeMonth);
+    const assignments = monthData ? monthData.assignments : [];
+    const holidays = {
+      ...FALLBACK_HOLIDAYS,
+      ...(monthData && monthData.holidays ? monthData.holidays : {}),
+    };
+
+    // Group assignments by Date and Shift
     const rosterGrid = {};
-    const doctorRosterMap = {};
 
-    masterRoster.forEach((row) => {
-      const rawDate = row.Date || row.date;
-      const dateStr = toIsoDate(rawDate);
-      const nameRaw = mapName(row.Name || row.name || '');
-      const shiftVal = row.Shift || row.shift;
+    assignments.forEach((row) => {
+      const dateStr = toIsoDate(row.date || row.Date);
+      const name = mapName(row.name || row.Name || '');
+      const shiftVal = row.shift || row.Shift;
 
-      if (!dateStr || !nameRaw || !shiftVal) return;
+      if (!dateStr || !name || !shiftVal) return;
 
-      const name = String(nameRaw).trim();
       const shiftRaw = String(shiftVal).trim().toUpperCase();
-      const nameKey = name.toLowerCase();
 
-      // Store in doctorRosterMap for standby/extended lookup
-      if (!doctorRosterMap[nameKey]) {
-        doctorRosterMap[nameKey] = {};
-      }
-      doctorRosterMap[nameKey][dateStr] = shiftRaw;
-
-      // Group into shifts
       let shiftCol = '';
-      if (shiftRaw === 'AM' || shiftRaw.includes('AM')) shiftCol = 'AM';
-      else if (shiftRaw === 'PM' || shiftRaw.includes('PM')) shiftCol = 'PM';
-      else if (isNightShift(shiftRaw)) shiftCol = 'NIGHT';
-      else if (shiftRaw === 'EP_OFFICE_HOUR') shiftCol = 'EP_OFFICE_HOUR';
+      if (shiftRaw === 'EP_OFFICE_HOUR') shiftCol = 'EP_OFFICE_HOUR';
       else if (shiftRaw === 'EP_ONCALL') shiftCol = 'EP_ONCALL';
+      else if (shiftRaw === 'AM' || shiftRaw.startsWith('AM')) shiftCol = 'AM';
+      else if (shiftRaw === 'PM' || shiftRaw.startsWith('PM')) shiftCol = 'PM';
+      else if (isNightShift(shiftRaw)) shiftCol = 'NIGHT';
 
       if (shiftCol) {
         if (!rosterGrid[dateStr]) {
@@ -376,7 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const systemTodayStr = toIsoDate(new Date());
     let mobileAgendaHtml = '';
 
-    function renderDoctorChips(doctors, dateStr, isEp = false) {
+    function renderDoctorChips(doctors, isEp = false) {
       if (!doctors || doctors.length === 0) {
         return `<span class="empty-cell-dash">-</span>`;
       }
@@ -388,17 +423,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!isEp) {
           return `
             <span class="doctor-chip${highlightClass}">
-              <span>${doc}</span>
+              <span>${escapeHtml(doc)}</span>
             </span>
           `;
         }
 
-        let formattedName = `<span>${doc}</span>`;
-        const docUpper = doc.toUpperCase().trim();
+        const trimmed = doc.trim();
+        const docUpper = trimmed.toUpperCase();
+        let formattedName = `<span>${escapeHtml(trimmed)}</span>`;
         if (docUpper.startsWith('DR. ')) {
-          formattedName = `<span>DR.</span><br><span>${doc.trim().substring(4)}</span>`;
+          formattedName = `<span>DR. </span><br><span>${escapeHtml(trimmed.substring(4).trim())}</span>`;
         } else if (docUpper.startsWith('DR ')) {
-          formattedName = `<span>DR</span><br><span>${doc.trim().substring(3)}</span>`;
+          formattedName = `<span>DR </span><br><span>${escapeHtml(trimmed.substring(3).trim())}</span>`;
         }
 
         return `
@@ -412,7 +448,8 @@ document.addEventListener('DOMContentLoaded', () => {
     daysList.forEach(({ dayNum, dayName, dateStr }) => {
       const isWeekend = dayName === 'SAT' || dayName === 'SUN';
       const isToday = dateStr === systemTodayStr;
-      const holidayName = HOLIDAYS[dateStr] || '';
+      const holidayName = holidays[dateStr] || '';
+      const escapedHoliday = escapeHtml(holidayName);
       const isHoliday = !!holidayName;
 
       let rowClass = '';
@@ -426,37 +463,37 @@ document.addEventListener('DOMContentLoaded', () => {
         <article class="roster-agenda-row ${rowClass}">
           <div class="roster-agenda-date">
             <span class="agenda-day-num">${dayNum}</span>
-            <span class="agenda-day-name" title="${holidayName}">${dayName}</span>
+            <span class="agenda-day-name" title="${escapedHoliday}">${dayName}</span>
             ${isToday ? '<span class="today-label">TODAY</span>' : ''}
-            ${isHoliday ? `<span class="holiday-label" title="${holidayName}">${holidayName}</span>` : ''}
+            ${isHoliday ? `<span class="holiday-label" title="${escapedHoliday}">${escapedHoliday}</span>` : ''}
           </div>
           <div class="roster-agenda-shifts">
-            <div class="agenda-shift"><span class="agenda-shift-label">AM</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.AM, dateStr)}</div></div>
-            <div class="agenda-shift"><span class="agenda-shift-label">PM</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.PM, dateStr)}</div></div>
-            <div class="agenda-shift"><span class="agenda-shift-label">N</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.NIGHT, dateStr)}</div></div>
-            <div class="agenda-shift ep-agenda-shift"><span class="agenda-shift-label">EP OH</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.EP_OFFICE_HOUR, dateStr, true)}</div></div>
-            <div class="agenda-shift ep-agenda-shift"><span class="agenda-shift-label">EP OC</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.EP_ONCALL, dateStr, true)}</div></div>
+            <div class="agenda-shift"><span class="agenda-shift-label">AM</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.AM)}</div></div>
+            <div class="agenda-shift"><span class="agenda-shift-label">PM</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.PM)}</div></div>
+            <div class="agenda-shift"><span class="agenda-shift-label">N</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.NIGHT)}</div></div>
+            <div class="agenda-shift ep-agenda-shift"><span class="agenda-shift-label">EP OH</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.EP_OFFICE_HOUR, true)}</div></div>
+            <div class="agenda-shift ep-agenda-shift"><span class="agenda-shift-label">EP OC</span><div class="doctor-chips-container">${renderDoctorChips(dayAssignments.EP_ONCALL, true)}</div></div>
           </div>
         </article>
       `;
 
       tableHtml += `<tr class="${rowClass}">`;
-      
+
       // Date Cell
       tableHtml += `<td class="col-date">`;
       tableHtml += `<span>${dayNum}</span>`;
       if (isToday) {
         tableHtml += `<span class="today-label">TODAY</span>`;
       } else if (isHoliday) {
-        tableHtml += `<span class="holiday-label" title="${holidayName}">PH</span>`;
+        tableHtml += `<span class="holiday-label" title="${escapedHoliday}">PH</span>`;
       }
       tableHtml += `</td>`;
 
       // Day Cell
-      tableHtml += `<td class="col-day" title="${holidayName}">`;
+      tableHtml += `<td class="col-day" title="${escapedHoliday}">`;
       tableHtml += `<span>${dayName}</span>`;
       if (isHoliday) {
-        tableHtml += `<span class="holiday-label" title="${holidayName}">${holidayName}</span>`;
+        tableHtml += `<span class="holiday-label" title="${escapedHoliday}">${escapedHoliday}</span>`;
       }
       tableHtml += `</td>`;
 
@@ -466,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const doctors = dayAssignments[shiftKey];
         if (doctors && doctors.length > 0) {
           doctors.forEach((doc) => {
-            tableHtml += renderDoctorChips([doc], dateStr);
+            tableHtml += renderDoctorChips([doc]);
           });
         } else {
           tableHtml += `<span class="empty-cell-dash">-</span>`;
@@ -480,7 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const doctors = dayAssignments[shiftKey];
         if (doctors && doctors.length > 0) {
           doctors.forEach((doc) => {
-            tableHtml += renderDoctorChips([doc], dateStr, true);
+            tableHtml += renderDoctorChips([doc], true);
           });
         } else {
           tableHtml += `<span class="empty-cell-dash">-</span>`;

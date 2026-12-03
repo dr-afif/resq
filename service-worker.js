@@ -1,4 +1,4 @@
-const CACHE_NAME = "resq-static-v4";
+const CACHE_NAME = "resq-static-v5";
 
 const APP_SHELL_FILES = [
   "./",
