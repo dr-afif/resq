@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Patient Follow-Up Form</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="webform.css?v=sticky-actions-4">
+  <link rel="stylesheet" href="top-navigation.css">
+  <style>
+    /* Multi-step form enhancements */
+    .form-steps {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+    .form-steps::before {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #e2e8f0;
+      z-index: 1;
+    }
+    .step-indicator {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      z-index: 2;
+      transition: var(--transition-smooth);
+    }
+    .step-indicator.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
+    }
+    .step-indicator.completed {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .form-step-content {
+      display: none;
+    }
+    .form-step-content.active {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+    .form-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1.5rem;
+    }
+    .btn-step {
+      padding: 0.85rem 1.75rem;
+      font-weight: 600;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid #e2e8f0;
+      background: #ffffff;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: var(--transition-smooth);
+      font-size: 0.95rem;
+    }
+    .btn-step:hover {
+      border-color: #cbd5e1;
+      color: var(--text-main);
+    }
+    .btn-step.btn-next {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-step.btn-next:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    .referral-save-status {
+      min-height: 1rem;
+      margin-top: 0.75rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .referral-queue-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .referral-queue-panel .btn-step {
+      padding: 0.5rem 0.85rem;
+      font-size: 0.8rem;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="topnav-container"></div>
+
+  <div class="login-box">
+    <h2>Patient Follow-Up Form</h2>
+    <p class="form-subtitle">For cases where a follow up on the patient is needed</p>
+
+    <!-- Step Indicators -->
+    <div class="form-steps" id="form-steps-bar">
+      <div class="step-indicator active" id="step-ind-1">1</div>
+      <div class="step-indicator" id="step-ind-2">2</div>
+      <div class="step-indicator" id="step-ind-3">3</div>
+    </div>
+
+    <form id="followUpForm" novalidate>
+
+      <!-- Step 1: Visit & Clinicians -->
+      <div class="form-step-content active" id="form-step-1">
+        <div class="user-box">
+          <label for="mo">MO</label>
+          <span class="field-hint">Who attended / reviewed the patient</span>
+          <select id="mo" required>
+            <option value="">Choose MO...</option>
+            <option value="Adi">Adi</option>
+            <option value="Azrul">Azrul</option>
+            <option value="Afiq">Afiq</option>
+            <option value="Muaz">Muaz</option>
+            <option value="Syu">Syu</option>
+            <option value="Najmi">Najmi</option>
+            <option value="Aiman">Aiman</option>
+            <option value="Shafa">Shafa</option>
+            <option value="Asyraaf">Asyraaf</option>
+            <option value="Adli">Adli</option>
+            <option value="Iema">Iema</option>
+            <option value="Syifa">Syifa</option>
+          </select>
+        </div>
+
+        <div class="user-box">
+          <label for="ep">EP</label>
+          <span class="field-hint">On-Floor / On-Call</span>
+          <select id="ep" required>
+            <option value="">Choose EP...</option>
+            <option value="Dr Iskasymar">Dr Iskasymar</option>
+            <option value="Dr Luqman">Dr Luqman</option>
+            <option value="Dr Hafizah">Dr Hafizah</option>
+            <option value="Dr Hayati">Dr Hayati</option>
+            <option value="Dr Syakirah">Dr Syakirah</option>
+            <option value="Dr Suhaimi">Dr Suhaimi</option>
+          </select>
+        </div>
+
+        <div class="user-box">
+          <fieldset class="radio-container-1">
+            <legend>Type of Case</legend>
+            <input type="radio" id="caseTrauma" name="caseType" value="Trauma" checked>
+            <label for="caseTrauma">Trauma</label>
+            <input type="radio" id="caseNonTrauma" name="caseType" value="Non-Trauma">
+            <label for="caseNonTrauma">Non-Trauma</label>
+          </fieldset>
+        </div>
+
+        <div class="user-box">
+          <label for="visitDate">Date</label>
+          <span class="field-hint">For current patient visit</span>
+          <input type="date" id="visitDate" required>
+        </div>
+      </div>
+
+      <!-- Step 2: Patient Details -->
+      <div class="form-step-content" id="form-step-2">
+        <div class="user-box">
+          <label for="patientName">Patient Name</label>
+          <input type="text" id="patientName" placeholder="Enter patient's full name" required>
+        </div>
+
+        <div class="user-box">
+          <label for="mrn">MRN</label>
+          <input type="text" id="mrn" placeholder="Enter MRN (e.g. UPM000007239)" required>
+        </div>
+
+        <div class="user-box">
+          <label for="contactInfo">Contact Info</label>
+          <span class="field-hint">Patients phone number</span>
+          <input type="tel" id="contactInfo" placeholder="e.g. 0123456789" required>
+        </div>
+      </div>
+
+      <!-- Step 3: Clinical Follow-Up -->
+      <div class="form-step-content" id="form-step-3">
+        <div class="user-box">
+          <label for="diagnosis">Diagnosis / Impression</label>
+          <input type="text" id="diagnosis" placeholder="Enter working diagnosis or impression" required>
+        </div>
+
+        <div class="user-box">
+          <label for="reason">Reason</label>
+          <span class="field-hint">Why the patient needs follow-up / re-reviewing of the case</span>
+          <textarea id="reason" placeholder="Describe why follow-up or re-review is needed" required></textarea>
+        </div>
+      </div>
+
+      <!-- Form Navigation Actions -->
+      <div class="form-actions" id="form-actions-bar">
+        <button type="button" class="btn-step" id="prevBtn" style="visibility: hidden;">Back</button>
+        <button type="button" class="btn-step btn-next" id="nextBtn">Next</button>
+        <button type="submit" class="btn-step btn-next" id="submitBtn" style="display: none;">Save Follow-Up</button>
+      </div>
+      <div id="followup-save-status" class="referral-save-status" role="status" aria-live="polite"></div>
+      <div class="referral-queue-panel">
+        <span id="pending-followup-count">Pending saves: 0</span>
+        <span id="last-followup-save-status">Last save status: Ready</span>
+        <button type="button" class="btn-step" id="retry-followups-btn">Retry now</button>
+        <button type="button" class="btn-step" id="clear-sent-followups-btn">Clear sent</button>
+      </div>
+
+    </form>
+
+    <!-- Confirmation Panel -->
+    <div id="confirmation-panel" class="form-confirmation">
+      <div class="confirmation-badge">Follow-Up Logged</div>
+      <div id="confirmation-save-status" class="referral-save-status" role="status" aria-live="polite"></div>
+      <pre id="summary-preview" class="summary-preview"></pre>
+      <div class="confirmation-actions">
+        <button type="button" class="btn-step" id="copy-summary-btn">Copy Summary</button>
+        <button type="button" class="btn-step btn-next" id="open-whatsapp-btn">Open WhatsApp</button>
+        <button type="button" class="btn-step" id="new-case-btn">Submit Another Case</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script>
+    let currentStep = 1;
+    const totalSteps = 3;
+    let lastFormattedSummary = '';
+
+    const formEl = document.getElementById('followUpForm');
+    const stepsBarEl = document.getElementById('form-steps-bar');
+    const nextBtn = document.getElementById('nextBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const visitDateInput = document.getElementById('visitDate');
+
+    const saveStatusEl = document.getElementById('followup-save-status');
+    const confirmationPanel = document.getElementById('confirmation-panel');
+    const confirmationSaveStatusEl = document.getElementById('confirmation-save-status');
+    const summaryPreviewEl = document.getElementById('summary-preview');
+    const copySummaryBtn = document.getElementById('copy-summary-btn');
+    const openWhatsappBtn = document.getElementById('open-whatsapp-btn');
+    const newCaseBtn = document.getElementById('new-case-btn');
+
+    const pendingCountEl = document.getElementById('pending-followup-count');
+    const lastSaveStatusEl = document.getElementById('last-followup-save-status');
+    const retryBtn = document.getElementById('retry-followups-btn');
+    const clearSentBtn = document.getElementById('clear-sent-followups-btn');
+
+    const FOLLOWUP_QUEUE_KEY = 'resq_followup_save_queue';
+    const FOLLOWUP_SAVE_TIMEOUT = 30000;
+    const followUpSaveTimers = {};
+
+    function getTodayIsoDate() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatDisplayDate(isoDate) {
+      if (!isoDate || !isoDate.includes('-')) return isoDate || '';
+      const [yyyy, mm, dd] = isoDate.split('-');
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function setFollowUpStatus(message) {
+      if (saveStatusEl) saveStatusEl.textContent = message;
+      if (confirmationSaveStatusEl) confirmationSaveStatusEl.textContent = message;
+      if (lastSaveStatusEl) lastSaveStatusEl.textContent = "Last save status: " + message;
+    }
+
+    function readQueue() {
+      try {
+        const raw = localStorage.getItem(FOLLOWUP_QUEUE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (error) {
+        console.warn("Failed to read follow-up queue:", error);
+        return [];
+      }
+    }
+
+    function writeQueue(queue) {
+      try {
+        localStorage.setItem(FOLLOWUP_QUEUE_KEY, JSON.stringify(queue));
+      } catch (error) {
+        console.warn("Failed to save follow-up queue:", error);
+      }
+      updateQueueUi();
+    }
+
+    function updateQueueUi() {
+      const queue = readQueue();
+      const pending = queue.filter(item => item.status === 'pending' || item.status === 'failed').length;
+      if (pendingCountEl) pendingCountEl.textContent = `Pending saves: ${pending}`;
+    }
+
+    function createQueueItem(payload) {
+      const queue = readQueue();
+      const item = {
+        localId: `fu_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        createdAt: Date.now(),
+        payload,
+        status: 'pending',
+        retryCount: 0
+      };
+      queue.push(item);
+      writeQueue(queue);
+      return item;
+    }
+
+    function updateQueueItem(localId, updates) {
+      const queue = readQueue();
+      const nextQueue = queue.map(item => {
+        if (item.localId !== localId) return item;
+        return Object.assign({}, item, updates);
+      });
+      writeQueue(nextQueue);
+    }
+
+    function clearSentQueueItems() {
+      const queue = readQueue();
+      writeQueue(queue.filter(item => item.status !== 'sent'));
+      setFollowUpStatus("Sent follow-up saves cleared.");
+    }
+
+    function sendQueuedFollowUp(item) {
+      if (!item || !item.localId || followUpSaveTimers[item.localId]) return;
+
+      const config = window.RESQ_CONFIG || {};
+      const scriptUrl = config.followUpGoogleAppsScriptUrl || "";
+      if (!scriptUrl) {
+        updateQueueItem(item.localId, { status: 'failed' });
+        setFollowUpStatus("Form saved locally. Set followUpGoogleAppsScriptUrl in js/config.js to sync to Google Sheets.");
+        return;
+      }
+
+      updateQueueItem(item.localId, {
+        status: 'pending',
+        retryCount: (item.retryCount || 0) + 1
+      });
+
+      const callbackName = `handleFollowUpQueueResponse_${item.localId}`;
+      window[callbackName] = function (data) {
+        clearTimeout(followUpSaveTimers[item.localId]);
+        delete followUpSaveTimers[item.localId];
+        delete window[callbackName];
+
+        if (data && data.status === "success") {
+          updateQueueItem(item.localId, { status: 'sent' });
+          setFollowUpStatus("Follow-up saved to Google Sheets.");
+        } else {
+          updateQueueItem(item.localId, { status: 'failed' });
+          setFollowUpStatus("Follow-up queued. Background save failed: " + ((data && data.message) || "Unable to save"));
+        }
+      };
+
+      followUpSaveTimers[item.localId] = setTimeout(() => {
+        delete followUpSaveTimers[item.localId];
+        delete window[callbackName];
+        updateQueueItem(item.localId, { status: 'failed' });
+        setFollowUpStatus("Follow-up queued. Background save timed out.");
+      }, FOLLOWUP_SAVE_TIMEOUT);
+
+      const script = document.createElement("script");
+      script.async = true;
+      script.onerror = function () {
+        clearTimeout(followUpSaveTimers[item.localId]);
+        delete followUpSaveTimers[item.localId];
+        delete window[callbackName];
+        updateQueueItem(item.localId, { status: 'failed' });
+        setFollowUpStatus("Follow-up queued. Background save failed.");
+      };
+      script.src = scriptUrl
+        + "?callback=" + encodeURIComponent(callbackName)
+        + "&data=" + encodeURIComponent(JSON.stringify(item.payload));
+      document.body.appendChild(script);
+    }
+
+    function retryPendingSaves() {
+      readQueue()
+        .filter(item => item.status === 'pending' || item.status === 'failed')
+        .forEach(sendQueuedFollowUp);
+    }
+
+    function updateFormSteps() {
+      for (let i = 1; i <= totalSteps; i++) {
+        const stepEl = document.getElementById(`form-step-${i}`);
+        const indicator = document.getElementById(`step-ind-${i}`);
+
+        if (i === currentStep) {
+          stepEl.classList.add('active');
+          indicator.className = 'step-indicator active';
+        } else {
+          stepEl.classList.remove('active');
+          indicator.className = i < currentStep ? 'step-indicator completed' : 'step-indicator';
+        }
+      }
+
+      if (currentStep === 1) {
+        prevBtn.style.visibility = 'hidden';
+        nextBtn.style.display = 'block';
+        submitBtn.style.display = 'none';
+      } else if (currentStep === totalSteps) {
+        prevBtn.style.visibility = 'visible';
+        nextBtn.style.display = 'none';
+        submitBtn.style.display = 'block';
+      } else {
+        prevBtn.style.visibility = 'visible';
+        nextBtn.style.display = 'block';
+        submitBtn.style.display = 'none';
+      }
+    }
+
+    function validateStep(step) {
+      const stepContainer = document.getElementById(`form-step-${step}`);
+      const fields = stepContainer.querySelectorAll('input[required], textarea[required], select[required]');
+      let valid = true;
+      let firstInvalid = null;
+
+      fields.forEach(field => {
+        if (!String(field.value || '').trim()) {
+          valid = false;
+          if (!firstInvalid) firstInvalid = field;
+          field.style.borderColor = '#ef4444';
+          setTimeout(() => { field.style.borderColor = ''; }, 3000);
+        }
+      });
+
+      if (firstInvalid) firstInvalid.focus();
+      return valid;
+    }
+
+    function copyTextToClipboard(text, onSuccess) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          if (onSuccess) onSuccess();
+        }).catch(() => {
+          prompt("Copy this summary:", text);
+        });
+      } else {
+        prompt("Copy this summary:", text);
+      }
+    }
+
+    function showConfirmation(summaryText) {
+      lastFormattedSummary = summaryText;
+      if (summaryPreviewEl) summaryPreviewEl.textContent = summaryText;
+      if (formEl) formEl.style.display = 'none';
+      if (stepsBarEl) stepsBarEl.style.display = 'none';
+      if (confirmationPanel) confirmationPanel.classList.add('active');
+    }
+
+    function resetToForm() {
+      if (formEl) {
+        formEl.reset();
+        formEl.style.display = '';
+      }
+      if (stepsBarEl) stepsBarEl.style.display = '';
+      if (confirmationPanel) confirmationPanel.classList.remove('active');
+      if (visitDateInput) visitDateInput.value = getTodayIsoDate();
+      currentStep = 1;
+      updateFormSteps();
+      setFollowUpStatus("");
+    }
+
+    nextBtn.addEventListener('click', () => {
+      if (validateStep(currentStep) && currentStep < totalSteps) {
+        currentStep++;
+        updateFormSteps();
+      }
+    });
+
+    prevBtn.addEventListener('click', () => {
+      if (currentStep > 1) {
+        currentStep--;
+        updateFormSteps();
+      }
+    });
+
+    copySummaryBtn.addEventListener('click', () => {
+      copyTextToClipboard(lastFormattedSummary, () => {
+        const orig = copySummaryBtn.textContent;
+        copySummaryBtn.textContent = 'Copied!';
+        setTimeout(() => { copySummaryBtn.textContent = orig; }, 1500);
+      });
+    });
+
+    openWhatsappBtn.addEventListener('click', () => {
+      const config = window.RESQ_CONFIG || {};
+      const groupID = (config.followUpWhatsappGroupId || "").trim();
+      const targetUrl = groupID
+        ? `https://chat.whatsapp.com/${groupID}`
+        : `https://wa.me/?text=${encodeURIComponent(lastFormattedSummary)}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(lastFormattedSummary).catch(() => {});
+      }
+      window.open(targetUrl, "_blank", "noopener");
+    });
+
+    newCaseBtn.addEventListener('click', resetToForm);
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (visitDateInput && !visitDateInput.value) {
+        visitDateInput.value = getTodayIsoDate();
+      }
+      updateQueueUi();
+      retryPendingSaves();
+    });
+    if (retryBtn) retryBtn.addEventListener('click', retryPendingSaves);
+    if (clearSentBtn) clearSentBtn.addEventListener('click', clearSentQueueItems);
+    window.addEventListener('online', retryPendingSaves);
+
+    formEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!validateStep(currentStep)) return;
+
+      const mo = document.getElementById('mo').value.trim();
+      const ep = document.getElementById('ep').value.trim();
+      const caseType = document.querySelector("input[name='caseType']:checked").value;
+      const rawDate = visitDateInput.value;
+      const formattedDate = formatDisplayDate(rawDate);
+      const patientName = document.getElementById('patientName').value.trim();
+      const mrn = document.getElementById('mrn').value.trim();
+      const contactInfo = document.getElementById('contactInfo').value.trim();
+      const diagnosis = document.getElementById('diagnosis').value.trim();
+      const reason = document.getElementById('reason').value.trim();
+
+      const payload = {
+        mo,
+        ep,
+        date: formattedDate,
+        patientName,
+        mrn,
+        contactInfo,
+        diagnosis,
+        reason,
+        caseType
+      };
+
+      const summaryText = `*PATIENT FOLLOW-UP CASE*\n\n*Date*: ${formattedDate}\n*Type of Case*: ${caseType}\n*MO*: ${mo}\n*EP*: ${ep}\n\n*Patient Name*: ${patientName}\n*MRN*: ${mrn}\n*Contact Info*: ${contactInfo}\n\n*Diagnosis / Impression*: ${diagnosis}\n*Reason*: ${reason}`;
+
+      setFollowUpStatus("Saving follow-up in background…");
+      showConfirmation(summaryText);
+
+      const queuedItem = createQueueItem(payload);
+      sendQueuedFollowUp(queuedItem);
+    });
+  </script>
+
+  <div id="navbar-container"></div>
+  <script>
+    fetch('navbar.html')
+      .then(res => {
+        if (!res.ok) throw new Error('Navbar fetch failed');
+        return res.text();
+      })
+      .then(html => {
+        const container = document.getElementById('navbar-container');
+        if (!container) return;
+        container.innerHTML = html;
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'navbar.css';
+        document.head.appendChild(link);
+      })
+      .catch(() => {});
+  </script>
+
+  <script src="top-navigation.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      });
+    }
+  </script>
+  <script src="js/pwa-status.js"></script>
+</body>
+
+</html>

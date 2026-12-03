@@ -1,9 +1,10 @@
-const CACHE_NAME = "resq-static-v6";
+const CACHE_NAME = "resq-static-v7";
 
 const APP_SHELL_FILES = [
   "./",
   "./index.html",
   "./webform1.html",
+  "./webform2.html",
   "./roster.html",
   "./info.html",
   "./manifest.json",
