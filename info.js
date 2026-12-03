@@ -145,7 +145,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const filtered = websitesData.filter(site =>
       site.name.toLowerCase().includes(query) ||
       site.description.toLowerCase().includes(query) ||
-      site.category.toLowerCase().includes(query)
+      site.category.toLowerCase().includes(query) ||
+      (site.url || '').toLowerCase().includes(query)
     );
 
     if (filtered.length === 0) {
@@ -171,6 +172,11 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <p>${site.description}</p>
         <div class="credential-grid">
+          <div class="credential-row">
+            <span>URL</span>
+            <strong>${site.url || 'Not set'}</strong>
+            ${site.url ? `<button type="button" class="copy-credential-btn" data-copy-value="${site.url}">Copy</button>` : ''}
+          </div>
           <div class="credential-row">
             <span>Username</span>
             <strong>${site.username}</strong>
